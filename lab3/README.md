@@ -2,7 +2,7 @@
 
 Емулятор надсилає вимірювання температури, вологості й освітленості через HTTPS. API Gateway викликає Lambda приймання, яка валідує JSON і передає його в SQS. SQS запускає Lambda обробки. Вона записує первинний JSON у DynamoDB, а оброблені значення — в Aurora PostgreSQL Serverless v2 через RDS Data API. Окрема Lambda повертає історію з обраної бази через той самий шлюз. Камера завантажує кадри безпосередньо в приватний S3 за підписаними URL. SQS переміщує проблемні повідомлення в DLQ після трьох невдалих отримань.
 
-Публічна адреса приймача з’явиться після `terraform apply`. Її повертає `terraform -chdir=terraform output -raw ingest_url`.
+Публічна адреса приймача: `POST https://fpk3wmfz7e.execute-api.eu-north-1.amazonaws.com/measurements`. Для запиту потрібен заголовок `x-api-key`.
 
 ## Структура
 

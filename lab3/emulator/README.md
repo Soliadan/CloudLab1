@@ -14,6 +14,12 @@ python3 emulator.py
 unset API_KEY
 ```
 
+Якщо локальний Python на macOS повідомляє `SSLCertVerificationError`, задайте шлях до встановленого набору довірених CA перед запуском. На цьому Mac доступний набір Homebrew.
+
+```sh
+export SSL_CERT_FILE=/opt/homebrew/etc/ca-certificates/cert.pem
+```
+
 Для перевірки трьох числових датчиків з локальним HTTP-приймачем задайте його адресу в `INGEST_URL` та запустіть `CAMERA_ENABLED=0 python3 emulator.py`. Локальний приймач має приймати потрібний вам шлях `POST` і повертати `202 Accepted`.
 
 ## Запуск у Docker
