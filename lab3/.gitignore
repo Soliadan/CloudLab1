@@ -1,0 +1,15 @@
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+.terraform.tfstate.lock.info
+crash.log
+crash.*.log
+__pycache__/
+*.py[cod]
+.env
+.env.*
+.DS_Store
+/terraform/functions.zip
