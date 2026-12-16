@@ -4,7 +4,7 @@
 
 ## Запуск локально
 
-З каталогу `emulator/` запустіть Python 3.10 або новіший. Вкажіть повну адресу `ingest_url` з Terraform і введіть ключ API без відображення в терміналі.
+Для локального запуску потрібен Python 3.10 або новіший. Команди нижче виконуються з папки `emulator/`. Повну адресу `ingest_url` можна взяти з Terraform. Команда `read -rs` дозволяє ввести ключ без показу в терміналі.
 
 ```sh
 export INGEST_URL='https://<api-id>.execute-api.<region>.amazonaws.com/measurements'
@@ -14,13 +14,13 @@ python3 emulator.py
 unset API_KEY
 ```
 
-Якщо локальний Python на macOS повідомляє `SSLCertVerificationError`, задайте шлях до встановленого набору довірених CA перед запуском. На цьому Mac доступний набір Homebrew.
+Якщо Python на macOS показує `SSLCertVerificationError`, перед запуском можна вказати шлях до набору сертифікатів. На цьому Mac він встановлений через Homebrew.
 
 ```sh
 export SSL_CERT_FILE=/opt/homebrew/etc/ca-certificates/cert.pem
 ```
 
-Для перевірки трьох числових датчиків з локальним HTTP-приймачем задайте його адресу в `INGEST_URL` та запустіть `CAMERA_ENABLED=0 python3 emulator.py`. Локальний приймач має приймати потрібний вам шлях `POST` і повертати `202 Accepted`.
+Для локального тесту трьох числових датчиків у `INGEST_URL` потрібна адреса локального приймача. Команда `CAMERA_ENABLED=0 python3 emulator.py` запускає емулятор без камери. Приймач має обробляти `POST` за цією адресою й повертати `202 Accepted`.
 
 ## Запуск у Docker
 
@@ -31,7 +31,7 @@ docker build -t lab3-emulator .
 docker run --rm --env INGEST_URL --env API_KEY lab3-emulator
 ```
 
-Передайте інші налаштування в контейнер через `--env ІМʼЯ_ЗМІННОЇ`. На macOS для локального приймача з контейнера використайте `host.docker.internal` як імʼя хоста в `INGEST_URL`.
+Інші налаштування можна передати в контейнер через `--env ІМʼЯ_ЗМІННОЇ`. Якщо приймач працює на цьому ж Mac, у `INGEST_URL` для контейнера потрібне імʼя хоста `host.docker.internal`.
 
 ## Налаштування
 
