@@ -1,4 +1,4 @@
-"""Shared validation and HTTP helpers for the Lambda handlers."""
+##Check requests and build responses
 
 import base64
 import hashlib

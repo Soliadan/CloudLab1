@@ -1,5 +1,4 @@
-"""Serve descending history from Aurora or raw DynamoDB."""
-
+##read sensor history from Aurora or DynamoDB
 import json
 import os
 import re

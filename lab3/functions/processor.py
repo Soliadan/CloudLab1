@@ -1,5 +1,4 @@
-"""Validate SQS records, retain raw events and batch-write normalized measurements."""
-
+##Process and save measurements from SQS
 import os
 
 from botocore.exceptions import ClientError

@@ -1,5 +1,4 @@
-"""Authenticate and forward each valid measurement to the SQS queue."""
-
+##Check the API key and send valid measurements to SQS
 import os
 
 from common import client, guarded_http, http_body, response, validate_measurement

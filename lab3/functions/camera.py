@@ -1,4 +1,4 @@
-"""Issue a short-lived, conditional S3 PUT URL for one camera image."""
+## Create a temporary upload link for a camera image
 
 import os
 from uuid import uuid4

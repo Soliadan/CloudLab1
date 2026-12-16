@@ -1,5 +1,4 @@
-"""Create the PostgreSQL measurement table at deployment."""
-
+## Create the PostgreSQL table
 from pathlib import Path
 
 from common import data_api
