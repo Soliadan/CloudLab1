@@ -1,50 +1,98 @@
-# Лабораторна робота 3. Serverless-обробка вимірювань
+# Лабораторна №3 · Serverless-конвеєр вимірювань
 
-Емулятор надсилає дані датчиків температури, вологості, освітленості й камери через API Gateway. Lambda приймання перевіряє ключ і поля JSON та передає повідомлення в SQS. Lambda обробки зберігає оброблені вимірювання в Aurora PostgreSQL Serverless v2, а сирі — у DynamoDB. Знімки завантажуються безпосередньо в приватний S3 за підписаними URL. Окрема Lambda повертає історію датчика через той самий шлюз. Після трьох невдалих спроб SQS переносить проблемні повідомлення в DLQ.
+Емулятор надсилає температуру, вологість, освітленість і дані камери. AWS приймає вимірювання через REST, обробляє їх із черги та повертає історію за датчиком.
 
-## Публічна адреса приймача
+[Архітектура](#архітектура) · [Демонстрація](#демонстрація) · [Документація](#документація) · [Розгортання](#розгортання)
 
+## Архітектура
+
+```mermaid
+flowchart LR
+    E["Емулятор"] -->|"POST вимірювання"| A["API Gateway"]
+    A --> I["Lambda приймання"]
+    I --> Q["SQS"]
+    Q --> P["Lambda обробки"]
+    Q -->|"3 невдалі спроби"| D["DLQ"]
+    P -->|"оброблені"| R["Aurora PostgreSQL"]
+    P -->|"сирі"| N["DynamoDB"]
+    C["Клієнт"] -->|"GET історії"| A
+    A --> H["Lambda історії"]
+    H --> R
+    H --> N
+    A -->|"Запит URL"| U["Lambda підписання"]
+    U -.->|"Підписаний PUT"| E
+    E -->|"Кадр напряму"| S["Приватний S3"]
+    H -.->|"Підписаний GET у відповіді API"| C
+    C -->|"Отримання кадру"| S
 ```
+
+**Публічний приймач у Стокгольмі**
+
+```http
 POST https://fpk3wmfz7e.execute-api.eu-north-1.amazonaws.com/measurements
 ```
 
-Запити до API потребують заголовка `x-api-key`.
+Запити до API використовують заголовок `x-api-key`. Ключ зберігається в AWS Secrets Manager. [Схема й ролі компонентів](docs/ARCHITECTURE.md)
 
-## Структура
+## Демонстрація
 
-| Каталог | Вміст |
+2 грудня 2026 року за 5 хвилин AWS прийняв **9 912 вимірювань**, зокрема **13 кадрів**. Кількість записів у PostgreSQL збіглася з кількістю прийнятих вимірювань для кожного датчика. Журнал емулятора зафіксував 67 пропущених тактів і 2 помилки завантаження. Контрольне повідомлення з некоректною одиницею потрапило в DLQ після трьох спроб. [Результат перевірки DLQ](docs/DLQ.md#результат-перевірки-в-aws)
+
+З кореня лабораторної отримайте адресу та ключ для чинного розгортання й запустіть емулятор. Він автоматично завершується через 5 хвилин.
+
+```sh
+export AWS_PROFILE=cloudlab AWS_DEFAULT_REGION=eu-north-1
+API_URL="$(terraform -chdir=terraform output -raw api_url)"
+INGEST_URL="$(terraform -chdir=terraform output -raw ingest_url)"
+SECRET_NAME="$(terraform -chdir=terraform output -raw api_key_secret_name)"
+API_KEY="$(aws secretsmanager get-secret-value \
+  --secret-id "$SECRET_NAME" --query SecretString --output text)"
+export API_URL INGEST_URL API_KEY
+python3 emulator/emulator.py
+```
+
+В іншому терміналі з кореня лабораторної відкрийте журнал обробника.
+
+```sh
+AWS_PROFILE=cloudlab AWS_DEFAULT_REGION=eu-north-1 \
+  aws logs tail "/aws/lambda/$(terraform -chdir=terraform output -raw processor_function_name)" --follow
+```
+
+Після запуску прочитайте історію з обох баз у першому терміналі. Для камери результат містить `object_key` і `download_url`, який діє 5 хвилин.
+
+```sh
+curl -fsS "$API_URL/sensors/temperature-01/history?limit=3" -H "x-api-key: $API_KEY"
+curl -fsS "$API_URL/sensors/temperature-01/history?limit=3&source=nosql" -H "x-api-key: $API_KEY"
+curl -fsS "$API_URL/sensors/camera-01/history?limit=1" -H "x-api-key: $API_KEY"
+```
+
+## Документація
+
+| Завдання | Де дивитися |
 | --- | --- |
-| [emulator/](emulator/) | Емулятор, Dockerfile та інструкція запуску |
-| [functions/](functions/) | Lambda-функції та SQL-схема |
-| [terraform/](terraform/) | Інфраструктура AWS |
-| [docs/](docs/) | [Архітектура](docs/ARCHITECTURE.md), [приймання](docs/INGEST.md), [обробка](docs/PROCESSING.md), [SQL та історія](docs/DATA.md), [DLQ](docs/DLQ.md), [DynamoDB](docs/NOSQL.md), [S3](docs/BLOB.md) |
+| 1. Емулятор і Docker | [Інструкція запуску](emulator/README.md) |
+| 2. REST-приймання | [JSON, приклад POST і коди відповіді](docs/INGEST.md) |
+| 3. Обробка | [Правила датчиків і захист від дублів](docs/PROCESSING.md) |
+| 4. PostgreSQL | [Схема, індекс і запит історії](docs/DATA.md) |
+| 5. DLQ | [Тест некоректного повідомлення](docs/DLQ.md) |
+| 6. DynamoDB | [Ключі таблиці й читання сирих даних](docs/NOSQL.md) |
+| 7. Камера та S3 | [Завантаження й читання за підписаними URL](docs/BLOB.md) |
+
+Код емулятора лежить у [emulator/](emulator/), код Lambda й SQL-схема — у [functions/](functions/), ресурси AWS — у [terraform/](terraform/).
 
 ## Розгортання
 
-Використовується акаунт і бюджет зі сповіщенням із лабораторної 1. Потрібні Terraform 1.11 або новіший і AWS CLI. Виконайте команди з кореня лабораторної в робочій копії, де зберігається її локальний стан Terraform.
+Потрібні Terraform 1.11 або новіший, AWS CLI та Python 3.10 або новіший для локального емулятора. Використовується акаунт AWS і бюджет зі сповіщенням із лабораторної №1.
 
 ```sh
 export AWS_PROFILE=cloudlab AWS_DEFAULT_REGION=eu-north-1
 terraform -chdir=terraform init
 terraform -chdir=terraform apply
-export API_URL="$(terraform -chdir=terraform output -raw api_url)"
-export INGEST_URL="$(terraform -chdir=terraform output -raw ingest_url)"
-export API_KEY="$(aws secretsmanager get-secret-value \
-  --secret-id "$(terraform -chdir=terraform output -raw api_key_secret_name)" \
-  --query SecretString --output text)"
 ```
 
-## Демонстрація
+Для прикладу з 1 млн вимірювань вартість Lambda без безкоштовного рівня становить близько **0,40 USD**. Оцінка враховує 1,1 млн викликів і 10 625 ГБ·с за припущення, що приймання займає 25 мс із 128 МБ, а обробка пакета з 10 повідомлень — 300 мс із 256 МБ. [Тарифи Lambda для Стокгольма](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-north-1/index.json)
 
-1. Для чинного розгортання отримайте адресу й ключ командами `export` із розділу вище та запустіть `python3 emulator/emulator.py`. Емулятор за замовчуванням працює 5 хвилин і зупиняється автоматично. [Параметри та запуск у Docker](emulator/README.md).
-2. В іншому терміналі з профілем `cloudlab` відкрийте журнал обробки командою `aws logs tail "/aws/lambda/$(terraform -chdir=terraform output -raw processor_function_name)" --follow`.
-3. Перевірте історію через `GET /sensors/temperature-01/history?limit=3` і повторіть запит із `source=nosql`. Для камери відкрийте `download_url` із відповіді. [Приклади запитів](docs/DATA.md), [перевірка кадрів](docs/BLOB.md), [перевірка DLQ](docs/DLQ.md).
-
-2 грудня 2026 року за 5 хвилин AWS прийняв 9 912 вимірювань, з них 13 від камери. Кількість рядків у PostgreSQL збіглася з кількістю прийнятих вимірювань для кожного датчика. Емулятор зафіксував 69 помилок і пропущених тактів.
-
-Орієнтовна вартість Lambda для 1 млн повідомлень без безкоштовного рівня становить **0,40 USD** за 1,1 млн викликів і 10 625 ГБ·с. Розрахунок враховує 25 мс на приймання з 128 МБ пам’яті та 300 мс на обробку пакета з 10 повідомлень із 256 МБ. [Тарифи Lambda для Стокгольма](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AWSLambda/current/eu-north-1/index.json).
-
-## Видалення після захисту
+Після захисту видаліть ресурси з тієї копії проєкту, де є локальний стан Terraform.
 
 ```sh
 terraform -chdir=terraform destroy
